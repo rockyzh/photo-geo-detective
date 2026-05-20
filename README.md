@@ -25,14 +25,40 @@ Azure OpenAI GPT-4o (default), OpenAI, or Claude.
 | **Data privacy** | Images live only in RAM during the request; no logging, no storage |
 | **Big Data** | A single API call uses a multi-billion-parameter model |
 
-## 🚀 Quick start (local, browser-only deploy below)
+## 🖥️ Run locally
+
+**Requirements:** Python 3.10+ (macOS system Python 3.9 will NOT work — install from <https://python.org> or `brew install python@3.12`).
 
 ```bash
+# 1. Clone
+git clone https://github.com/rockyzh/photo-geo-detective.git
+cd photo-geo-detective
+
+# 2. Virtual env + dependencies
+python3 -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -U pip
 pip install -r requirements.txt
+
+# 3. Configure secrets
 cp .streamlit/secrets.toml.example .streamlit/secrets.toml
-# edit secrets.toml, fill in OPENAI_API_KEY or ANTHROPIC_API_KEY
+# Open .streamlit/secrets.toml and fill in the Azure OpenAI values
+
+# 4. Run
 streamlit run app.py
 ```
+
+Browser opens at <http://localhost:8501>. Upload an image → **Analyze location**.
+
+> Don't want to edit the file? Just `streamlit run app.py` and paste your endpoint /
+> key / deployment in the sidebar at runtime (session-only, cleared on refresh).
+
+### Common gotchas
+
+- **`pip install` hangs on `streamlit-folium`** → `pip install -U pip` first.
+- **macOS: `command not found: python3`** → `brew install python@3.12`.
+- **Azure error `DeploymentNotFound`** → `AZURE_OPENAI_DEPLOYMENT` must be the *deployment name* you set in Azure AI Foundry, not the model id.
+- **Azure error `model does not support vision`** → the deployed model must be vision-capable (`gpt-4o`, `gpt-4o-mini`, or `gpt-4-turbo` with vision). Plain `gpt-4` won't work.
 
 ## ☁️ Deploy on Streamlit Community Cloud (no terminal needed)
 
