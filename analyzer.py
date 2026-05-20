@@ -1,4 +1,4 @@
-"""Vision API wrapper. Supports OpenAI (GPT-4o) and Anthropic (Claude).
+"""Vision API wrapper. Supports Azure OpenAI (GPT-4o), OpenAI, and Anthropic.
 
 CSP concept — Abstraction: callers just hand us bytes and get structured JSON.
 The neural network behind the API is hidden.
@@ -16,9 +16,12 @@ from prompts import SYSTEM_PROMPT, USER_PROMPT
 
 @dataclass
 class AnalyzerConfig:
-    provider: str            # "openai" | "anthropic"
+    provider: str            # "azure" | "openai" | "anthropic"
     api_key: str
-    model: str | None = None # optional override
+    model: str | None = None # deployment name (azure) or model id (openai/anthropic)
+    # Azure-only
+    azure_endpoint: str | None = None    # e.g. https://my-aoai.openai.azure.com
+    azure_api_version: str = "2024-10-21"
 
 
 def _strip_json(text: str) -> str:
@@ -27,7 +30,6 @@ def _strip_json(text: str) -> str:
     fence = re.match(r"^```(?:json)?\s*(.*?)\s*```$", text, re.DOTALL)
     if fence:
         return fence.group(1)
-    # Try to extract the first {...} block if there is leading prose.
     brace = text.find("{")
     if brace > 0:
         text = text[brace:]
@@ -35,22 +37,39 @@ def _strip_json(text: str) -> str:
 
 
 def analyze(image_bytes: bytes, mime_type: str, cfg: AnalyzerConfig) -> dict[str, Any]:
-    if cfg.provider == "openai":
-        return _analyze_openai(image_bytes, mime_type, cfg)
+    if cfg.provider in ("azure", "openai"):
+        return _analyze_openai_like(image_bytes, mime_type, cfg)
     if cfg.provider == "anthropic":
         return _analyze_anthropic(image_bytes, mime_type, cfg)
     raise ValueError(f"Unknown provider: {cfg.provider}")
 
 
-def _analyze_openai(image_bytes: bytes, mime_type: str, cfg: AnalyzerConfig) -> dict[str, Any]:
+def _openai_client(cfg: AnalyzerConfig):
+    if cfg.provider == "azure":
+        from openai import AzureOpenAI
+
+        if not cfg.azure_endpoint:
+            raise ValueError("Azure provider requires azure_endpoint")
+        return AzureOpenAI(
+            api_key=cfg.api_key,
+            api_version=cfg.azure_api_version,
+            azure_endpoint=cfg.azure_endpoint,
+        )
     from openai import OpenAI
 
-    client = OpenAI(api_key=cfg.api_key)
+    return OpenAI(api_key=cfg.api_key)
+
+
+def _analyze_openai_like(image_bytes: bytes, mime_type: str, cfg: AnalyzerConfig) -> dict[str, Any]:
+    client = _openai_client(cfg)
     b64 = base64.b64encode(image_bytes).decode("ascii")
     data_url = f"data:{mime_type};base64,{b64}"
 
+    # For Azure, "model" is the *deployment name* you created in AI Foundry.
+    model = cfg.model or ("gpt-4o" if cfg.provider == "openai" else "gpt-4o")
+
     resp = client.chat.completions.create(
-        model=cfg.model or "gpt-4o",
+        model=model,
         response_format={"type": "json_object"},
         messages=[
             {"role": "system", "content": SYSTEM_PROMPT},

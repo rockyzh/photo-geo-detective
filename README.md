@@ -5,7 +5,7 @@ Upload a photo → an AI vision model guesses where it was taken and explains th
 Map view shows the best guess plus alternative possibilities.
 
 Built for the post–AP CSP summer project: a single-file Streamlit app powered by
-GPT-4o or Claude.
+Azure OpenAI GPT-4o (default), OpenAI, or Claude.
 
 ## ✨ Features
 
@@ -13,7 +13,7 @@ GPT-4o or Claude.
 - 🗺️ Interactive Folium map with best guess + up to 3 alternatives
 - 📊 Confidence score with descriptive label
 - 🔬 Structured clue analysis across 8 categories
-- 🔁 Pluggable provider: OpenAI **or** Anthropic
+- 🔁 Pluggable provider: **Azure OpenAI** (default) · OpenAI · Anthropic
 - 🔒 No image is stored on the server
 
 ## 🧠 CSP Concepts Documented
@@ -41,8 +41,11 @@ streamlit run app.py
 3. Open **Settings → Secrets**, paste:
 
    ```toml
-   PROVIDER = "openai"
-   OPENAI_API_KEY = "sk-..."
+   PROVIDER = "azure"
+   AZURE_OPENAI_ENDPOINT   = "https://YOUR-RESOURCE.openai.azure.com"
+   AZURE_OPENAI_API_KEY    = "YOUR_KEY"
+   AZURE_OPENAI_DEPLOYMENT = "gpt-4o"
+   AZURE_OPENAI_API_VERSION = "2024-10-21"
    ```
 
 4. Click **Deploy**. Done — public URL in ~1 minute.
@@ -53,9 +56,20 @@ streamlit run app.py
 
 | Key | Required | Notes |
 |---|---|---|
-| `PROVIDER` | yes | `"openai"` or `"anthropic"` |
-| `OPENAI_API_KEY` | if provider=openai | Get from <https://platform.openai.com/api-keys> |
-| `ANTHROPIC_API_KEY` | if provider=anthropic | Get from <https://console.anthropic.com> |
+| `PROVIDER` | yes | `"azure"` · `"openai"` · `"anthropic"` |
+| `AZURE_OPENAI_ENDPOINT` | if provider=azure | e.g. `https://my-resource.openai.azure.com` |
+| `AZURE_OPENAI_API_KEY` | if provider=azure | From the resource's Keys & Endpoint blade |
+| `AZURE_OPENAI_DEPLOYMENT` | if provider=azure | Deployment name you created in AI Foundry |
+| `AZURE_OPENAI_API_VERSION` | optional | Default `2024-10-21` |
+| `OPENAI_API_KEY` | if provider=openai | <https://platform.openai.com/api-keys> |
+| `ANTHROPIC_API_KEY` | if provider=anthropic | <https://console.anthropic.com> |
+
+### Azure setup checklist
+
+1. Create an **Azure OpenAI** resource (or Azure AI Foundry project).
+2. In **AI Foundry → Deployments**, deploy `gpt-4o` — the *deployment name* is what you put in `AZURE_OPENAI_DEPLOYMENT`.
+3. Copy **Endpoint** + **Key 1** from the resource's **Keys and Endpoint** blade.
+4. Make sure the model supports **vision** (`gpt-4o`, `gpt-4o-mini`, `gpt-4-turbo` with vision).
 
 You can also paste the key into the sidebar at runtime (session-only).
 

@@ -28,30 +28,58 @@ st.set_page_config(
     layout="wide",
 )
 
+
+def _secret(name: str, default: str = "") -> str:
+    try:
+        return st.secrets.get(name, default)
+    except Exception:
+        return default
+
+
 # ---------- Sidebar: provider + key ----------
 st.sidebar.title("🛠️  Settings")
-default_provider = st.secrets.get("PROVIDER", "openai") if hasattr(st, "secrets") else "openai"
+default_provider = _secret("PROVIDER", "azure")
+providers = ["azure", "openai", "anthropic"]
 provider = st.sidebar.selectbox(
     "AI provider",
-    ["openai", "anthropic"],
-    index=0 if default_provider == "openai" else 1,
+    providers,
+    index=providers.index(default_provider) if default_provider in providers else 0,
 )
 
-secret_key_name = "OPENAI_API_KEY" if provider == "openai" else "ANTHROPIC_API_KEY"
-default_key = ""
-try:
-    default_key = st.secrets.get(secret_key_name, "")
-except Exception:
-    pass
-
-api_key = st.sidebar.text_input(
-    f"{secret_key_name}",
-    value=default_key,
-    type="password",
-    help="Stored only in this session. Add to Streamlit Secrets for permanence.",
-)
-
-model_override = st.sidebar.text_input("Model (optional)", value="")
+if provider == "azure":
+    azure_endpoint = st.sidebar.text_input(
+        "Azure endpoint",
+        value=_secret("AZURE_OPENAI_ENDPOINT"),
+        help="e.g. https://my-resource.openai.azure.com",
+    )
+    api_key = st.sidebar.text_input(
+        "AZURE_OPENAI_API_KEY",
+        value=_secret("AZURE_OPENAI_API_KEY"),
+        type="password",
+    )
+    deployment = st.sidebar.text_input(
+        "Deployment name",
+        value=_secret("AZURE_OPENAI_DEPLOYMENT", "gpt-4o"),
+        help="The deployment name you set in Azure AI Foundry (not the model id).",
+    )
+    api_version = st.sidebar.text_input(
+        "API version",
+        value=_secret("AZURE_OPENAI_API_VERSION", "2024-10-21"),
+    )
+elif provider == "openai":
+    azure_endpoint = None
+    api_key = st.sidebar.text_input(
+        "OPENAI_API_KEY", value=_secret("OPENAI_API_KEY"), type="password"
+    )
+    deployment = st.sidebar.text_input("Model", value="gpt-4o")
+    api_version = ""
+else:  # anthropic
+    azure_endpoint = None
+    api_key = st.sidebar.text_input(
+        "ANTHROPIC_API_KEY", value=_secret("ANTHROPIC_API_KEY"), type="password"
+    )
+    deployment = st.sidebar.text_input("Model", value="claude-sonnet-4-5")
+    api_version = ""
 
 st.sidebar.markdown("---")
 st.sidebar.markdown(
@@ -74,8 +102,9 @@ if upload is not None:
     with col_img:
         st.image(Image.open(io.BytesIO(image_bytes)), use_column_width=True)
 
-    if not api_key:
-        st.warning(f"Add your {secret_key_name} in the sidebar to analyze.")
+    missing = not api_key or (provider == "azure" and not azure_endpoint)
+    if missing:
+        st.warning("Fill in the provider settings in the sidebar to analyze.")
         st.stop()
 
     if st.button("🔎 Analyze location", type="primary"):
@@ -87,7 +116,9 @@ if upload is not None:
                     AnalyzerConfig(
                         provider=provider,
                         api_key=api_key,
-                        model=model_override or None,
+                        model=deployment or None,
+                        azure_endpoint=azure_endpoint,
+                        azure_api_version=api_version or "2024-10-21",
                     ),
                 )
             except Exception as e:  # noqa: BLE001
